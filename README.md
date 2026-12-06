@@ -91,4 +91,4 @@ CI 在 GitHub Actions 上执行同一组命令（`.github/workflows/ci.yml`）�
 
 ## 许可
 
-私有项目，保留所有权利。
+MIT，见 [LICENSE](LICENSE)。仅用于管理你有权访问的资源，站点清单与下载内容由使用者自行负责。
