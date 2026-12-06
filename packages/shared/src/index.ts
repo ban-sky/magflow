@@ -152,6 +152,7 @@ export const searchHitSchema = z.object({
   siteName: z.string(),
   title: z.string(),
   magnet: z.string(),
+  infoHash: z.string().nullable(),
   sizeBytes: z.number().nullable(),
   seeders: z.number().nullable(),
   publishedAt: z.string().nullable(),
@@ -174,3 +175,87 @@ export const searchResponseSchema = z.object({
 });
 
 export type SearchResponse = z.infer<typeof searchResponseSchema>;
+
+export const taskStatusSchema = z.enum(['active', 'paused', 'completed']);
+
+export type TaskStatus = z.infer<typeof taskStatusSchema>;
+
+export const downloadStatusSchema = z.enum([
+  'queued',
+  'downloading',
+  'uploaded',
+  'failed',
+  'skipped',
+]);
+
+export type DownloadStatus = z.infer<typeof downloadStatusSchema>;
+
+export const taskSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  query: z.string(),
+  siteIds: z.array(z.string()),
+  intervalSec: z.number().int(),
+  refreshLimit: z.number().int(),
+  refreshCount: z.number().int(),
+  lastRefreshAt: z.string().nullable(),
+  nextRefreshAt: z.string().nullable(),
+  status: taskStatusSchema,
+  autoDownload: z.boolean(),
+  downloadLimit: z.number().int(),
+  minSeeders: z.number().int().nullable(),
+  includeKeywords: z.array(z.string()),
+  excludeKeywords: z.array(z.string()),
+  maxSizeGb: z.number().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export type Task = z.infer<typeof taskSchema>;
+
+export const createTaskSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  query: z.string().trim().min(1).max(100),
+  siteIds: z.array(z.string()).max(20).default([]),
+  intervalSec: z.number().int().min(30).max(86_400).default(3600),
+  refreshLimit: z.number().int().min(0).max(10_000).default(0),
+  autoDownload: z.boolean().default(true),
+  downloadLimit: z.number().int().min(1).max(50).default(5),
+  minSeeders: z.number().int().min(0).max(1_000_000).nullable().default(null),
+  includeKeywords: z.array(z.string().trim().min(1)).max(50).default([]),
+  excludeKeywords: z.array(z.string().trim().min(1)).max(50).default([]),
+  maxSizeGb: z.number().min(0).max(100_000).nullable().default(null),
+});
+
+export type CreateTaskInput = z.infer<typeof createTaskSchema>;
+
+export const updateTaskSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80).optional(),
+    query: z.string().trim().min(1).max(100).optional(),
+    siteIds: z.array(z.string()).max(20).optional(),
+    intervalSec: z.number().int().min(30).max(86_400).optional(),
+    refreshLimit: z.number().int().min(0).max(10_000).optional(),
+    autoDownload: z.boolean().optional(),
+    downloadLimit: z.number().int().min(1).max(50).optional(),
+    minSeeders: z.number().int().min(0).max(1_000_000).nullable().optional(),
+    includeKeywords: z.array(z.string().trim().min(1)).max(50).optional(),
+    excludeKeywords: z.array(z.string().trim().min(1)).max(50).optional(),
+    maxSizeGb: z.number().min(0).max(100_000).nullable().optional(),
+    status: taskStatusSchema.optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个字段' });
+
+export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
+
+export const downloadSchema = z.object({
+  id: z.string(),
+  taskId: z.string(),
+  title: z.string(),
+  magnet: z.string(),
+  siteId: z.string().nullable(),
+  status: downloadStatusSchema,
+  createdAt: z.string(),
+});
+
+export type Download = z.infer<typeof downloadSchema>;

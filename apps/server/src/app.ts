@@ -4,6 +4,12 @@ import { apiError } from '@magflow/shared';
 import { ZodError } from 'zod';
 import type { Config } from './config.js';
 import type { Db } from './db/index.js';
+import {
+  createDisabledAdder,
+  createQbittorrentAdder,
+  QbittorrentClient,
+  type MagnetAdder,
+} from './downloader/qbittorrent.js';
 import { AppError } from './lib/errors.js';
 import { resolveJwtSecret } from './lib/secret.js';
 import { loggerOptions } from './logger.js';
@@ -11,10 +17,12 @@ import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
 import { searchRoutes } from './routes/search.js';
 import { siteRoutes } from './routes/sites.js';
+import { taskRoutes } from './routes/tasks.js';
 import { userRoutes } from './routes/users.js';
 import { AuthService } from './services/auth.js';
 import { SearchService } from './services/search.js';
 import { SitesService } from './services/sites.js';
+import { TaskService } from './services/tasks.js';
 import type { FetchText } from './sites/adapters.js';
 import { defaultFetchText } from './sites/fetch.js';
 import { SiteRateLimiter } from './sites/rate-limit.js';
@@ -24,6 +32,8 @@ export interface BuildAppOptions {
   db: Db;
   fetchText?: FetchText;
   searchLimiter?: SiteRateLimiter;
+  magnetAdder?: MagnetAdder;
+  taskService?: TaskService;
 }
 
 export function buildApp(options: BuildAppOptions) {
@@ -70,8 +80,19 @@ export function buildApp(options: BuildAppOptions) {
     options.searchLimiter ?? new SiteRateLimiter(),
   );
 
+  const tasks =
+    options.taskService ??
+    new TaskService(
+      db,
+      (query, siteIds) => search.search(query, siteIds),
+      options.magnetAdder ?? buildMagnetAdder(config),
+    );
+
+  app.decorate('tasks', tasks);
+
   app.register(siteRoutes(sites));
   app.register(searchRoutes(search));
+  app.register(taskRoutes(tasks));
 
   app.setNotFoundHandler((request, reply) => {
     reply
@@ -103,6 +124,21 @@ export function buildApp(options: BuildAppOptions) {
   });
 
   return app;
+}
+
+function buildMagnetAdder(config: Config): MagnetAdder {
+  if (!config.QBIT_URL || !config.QBIT_USERNAME || !config.QBIT_PASSWORD) {
+    return createDisabledAdder();
+  }
+
+  const client = new QbittorrentClient({
+    baseUrl: config.QBIT_URL.replace(/\/$/, ''),
+    username: config.QBIT_USERNAME,
+    password: config.QBIT_PASSWORD,
+    savePath: config.QBIT_SAVE_PATH,
+  });
+
+  return createQbittorrentAdder(client);
 }
 
 interface NormalizedError {

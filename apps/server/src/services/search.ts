@@ -43,7 +43,12 @@ export class SearchService {
             this.fetchText,
           );
           for (const hit of siteHits) {
-            hits.push({ ...hit, siteId: site.id, siteName: site.name });
+            hits.push({
+              ...hit,
+              infoHash: infoHashOf(hit.magnet),
+              siteId: site.id,
+              siteName: site.name,
+            });
           }
         } catch (error) {
           failures.push({

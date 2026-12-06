@@ -9,6 +9,10 @@ const envSchema = z.object({
   APP_VERSION: z.string().default('0.1.0-dev'),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET 至少需要 32 个字符').optional(),
+  QBIT_URL: z.string().url().optional(),
+  QBIT_USERNAME: z.string().optional(),
+  QBIT_PASSWORD: z.string().optional(),
+  QBIT_SAVE_PATH: z.string().optional(),
 });
 
 export type Config = z.infer<typeof envSchema> & { isProd: boolean };

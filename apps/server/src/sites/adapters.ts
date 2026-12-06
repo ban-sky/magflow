@@ -12,7 +12,7 @@ export interface SiteSearchConfig {
   minIntervalSec: number;
 }
 
-export type Hit = Omit<SearchHit, 'siteId' | 'siteName'>;
+export type Hit = Omit<SearchHit, 'siteId' | 'siteName' | 'infoHash'>;
 export type FetchText = (url: string) => Promise<string>;
 
 type XmlNode = Record<string, unknown>;
