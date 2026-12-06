@@ -2,6 +2,7 @@ name: release
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -16,6 +17,8 @@ jobs:
   android:
     name: Build APK and publish release
     runs-on: ubuntu-latest
+    # 分支推送只有提交信息里带 [release] vX.Y.Z 时才发布，避免日常提交触发。
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release]')
     steps:
       - uses: actions/checkout@v4
 
@@ -51,6 +54,24 @@ jobs:
           flutter pub get
           flutter build apk --release --split-per-abi
 
+      - name: Resolve release version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            tag="$INPUT_VERSION"
+          elif [[ "$REF" == refs/tags/v* ]]; then
+            tag="$REF_NAME"
+          else
+            tag=$(printf '%s' "$COMMIT_MESSAGE" | grep -oE '\[release\] (v[0-9][^ ]*)' | awk '{print $2}')
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
       - name: Checksums
         working-directory: app
         run: |
@@ -61,7 +82,7 @@ jobs:
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
         run: |
           gh release create "$RELEASE_TAG" \
             app/build/app/outputs/flutter-apk/*.apk \

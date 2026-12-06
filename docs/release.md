@@ -6,7 +6,7 @@
 - App：`app/pubspec.yaml` 的 `version: 0.1.0+1`
 - 打 tag：`git tag v0.1.0 && git push origin v0.1.0`
 
-打 tag 会触发两个工作流（也可以在 Actions 页面手动 `Run workflow`：`release` 填版本号、`docker` 填镜像 tag，用于没有本地 git 权限的环境）：
+打 tag 会触发两个工作流；没有本地 git 权限时，也可以让提交信息带上 `[release] vX.Y.Z` 推送 main（release 工作流自动发布），或在 Actions 页面手动 `Run workflow`（`release` 填版本号、`docker` 填镜像 tag）：
 
 | 工作流        | 产物                                                                                               | 位置                             |
 | ------------- | -------------------------------------------------------------------------------------------------- | -------------------------------- |
