@@ -1,3 +1,11 @@
+analyzer:
+  exclude:
+    - build/**
+  errors:
+    # Flutter 3.50 开始把 material 迁往 package:material_ui；App 跟随 stable
+    # 之后再整体迁移，先屏蔽这一条以免 analyze 因 info 失败。
+    deprecated_member_use: ignore
+
 include: package:flutter_lints/flutter.yaml
 
 linter:

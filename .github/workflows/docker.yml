@@ -10,6 +10,7 @@ on:
 permissions:
   contents: read
   packages: write
+  statuses: write
 
 jobs:
   image:
@@ -41,17 +42,30 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=sha
 
-      - name: Build (and push on tag)
+      - name: Build branch image
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: docker build --progress=plain -t magflow:ci . 2>&1 | tee build.log
+
+      - name: Build and push release image
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: ${{ startsWith(github.ref, 'refs/tags/v') && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
-          push: ${{ startsWith(github.ref, 'refs/tags/v') }}
-          load: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+          platforms: linux/amd64,linux/arm64
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Relay branch build failure to commit status
+        if: failure() && !startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          msg=$(grep -E "ERROR|error|failed" build.log | tail -n 1 | cut -c1-120 || echo "docker build failed")
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state=failure -f context=docker-debug -f description="$msg" >/dev/null || true
 
       - name: Smoke test the image
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
@@ -59,7 +73,7 @@ jobs:
           docker run -d --name magflow-smoke \
             -e JWT_SECRET=ci-smoke-secret-ci-smoke-secret-1234 \
             -e DATABASE_PATH=/data/test.db \
-            -p 18080:8080 ghcr.io/${{ github.repository }}:${{ github.sha }}
+            -p 18080:8080 magflow:ci
           ok=0
           for _ in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:18080/healthz; then ok=1; break; fi

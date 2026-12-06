@@ -50,12 +50,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   alignment: Alignment.centerLeft,
                   child: FilledButton.tonal(
                     onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
                       await state.api.setBaseUrl(_server.text);
                       await state.loadAll();
-                      if (mounted) {
-                        ScaffoldMessenger.of(context)
-                            .showSnackBar(const SnackBar(content: Text('已保存服务器地址')));
-                      }
+                      messenger.showSnackBar(const SnackBar(content: Text('已保存服务器地址')));
                     },
                     child: const Text('保存'),
                   ),
