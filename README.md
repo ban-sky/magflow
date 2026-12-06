@@ -65,6 +65,7 @@ pnpm dev:web      # http://127.0.0.1:5173
 - **下载与上传**：命中磁力去重后交给 qBittorrent；完成后自动上传到本机目录或 WebDAV（AList/OpenList 挂载阿里云盘、天翼云盘等），按任务配置保留做种或删除种子/文件；失败记录原因并冷却重试。
 - **通知**：ntfy、Bark、Telegram、Webhook 四种通道，可订阅刷新命中、任务完成、上传成功、失败事件；另提供 WebSocket 事件流。
 - **Web 控制台**：Apple HIG 风格，明暗色自适应，覆盖搜索、任务、下载、站点、存储、通知、用户、设置全部操作。
+- **Android App**（`app/`，Flutter）：登录后可查看刷新任务、触发刷新、查看下载进度与服务器事件；支持自定义间隔与次数的自动刷新、服务器地址切换。见 [app/README.md](app/README.md)。
 
 ## 质量门禁
 
@@ -83,9 +84,9 @@ CI 在 GitHub Actions 上执行同一组命令（`.github/workflows/ci.yml`）�
 | ------ | ---------------------------------------- | ------ |
 | M0     | monorepo 骨架、健康检查、SQLite 迁移、CI | 完成   |
 | M1     | 多用户认证、搜索、刷新任务、上传、通知   | 完成   |
-| M2     | Web 控制台（Apple HIG）                  | 进行中 |
+| M2     | Web 控制台（Apple HIG）                  | 完成   |
 | M3     | 多架构镜像、compose、部署文档            | 进行中 |
-| M4     | Flutter Android App                      | 未开始 |
+| M4     | Flutter Android App                      | 进行中 |
 | M5     | E2E、发布打磨、校验和                    | 未开始 |
 
 ## 许可

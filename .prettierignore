@@ -2,3 +2,6 @@ pnpm-lock.yaml
 dist/
 coverage/
 apps/mobile/
+
+# Flutter app is formatted by dart format
+app/
