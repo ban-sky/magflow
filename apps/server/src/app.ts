@@ -1,5 +1,8 @@
 import cors from '@fastify/cors';
+import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { apiError } from '@magflow/shared';
 import { ZodError } from 'zod';
 import type { Config } from './config.js';
@@ -45,6 +48,7 @@ export interface BuildAppOptions {
   taskService?: TaskService;
   torrentDownloader?: TorrentDownloader;
   notificationFetch?: typeof fetch;
+  webDist?: string | null;
 }
 
 export function buildApp(options: BuildAppOptions) {
@@ -128,7 +132,17 @@ export function buildApp(options: BuildAppOptions) {
   app.register(notificationRoutes(notifications));
   app.register(eventRoutes(auth));
 
+  const webDist = options.webDist !== undefined ? options.webDist : resolveWebDist(config);
+  if (webDist) {
+    app.register(fastifyStatic, { root: webDist, prefix: '/', index: ['index.html'] });
+  }
+
   app.setNotFoundHandler((request, reply) => {
+    const isApi = request.url.startsWith('/api');
+    if (!isApi && request.method === 'GET' && webDist) {
+      reply.type('text/html; charset=utf-8').sendFile('index.html');
+      return;
+    }
     reply
       .status(404)
       .send(apiError('not_found', `Route ${request.method} ${request.url} not found`));
@@ -209,4 +223,18 @@ function normalizeError(error: unknown): NormalizedError {
   const code = typeof fastifyError.code === 'string' ? fastifyError.code : 'internal_error';
 
   return { statusCode, code, message: error.message };
+}
+
+function resolveWebDist(config: Config): string | null {
+  const candidates = [
+    config.WEB_DIST,
+    resolve(import.meta.dirname ?? process.cwd(), '../../web/dist'),
+    resolve(process.cwd(), 'apps/web/dist'),
+  ];
+  for (const candidate of candidates) {
+    if (candidate && existsSync(join(candidate, 'index.html'))) {
+      return candidate;
+    }
+  }
+  return null;
 }

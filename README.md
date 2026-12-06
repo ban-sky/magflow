@@ -34,13 +34,27 @@ pnpm dev:web      # http://127.0.0.1:5173
 
 服务端环境变量（均有默认值）：
 
-| 变量            | 默认                    | 说明                                 |
-| --------------- | ----------------------- | ------------------------------------ |
-| `PORT`          | `8080`                  | 监听端口                             |
-| `DATABASE_PATH` | `./data/magflow.db`     | SQLite 文件路径，`:memory:` 用于测试 |
-| `LOG_LEVEL`     | `info`                  | pino 日志级别                        |
-| `CORS_ORIGIN`   | `http://localhost:5173` | 允许的跨域来源，多个用逗号分隔       |
-| `APP_VERSION`   | `0.1.0-dev`             | 健康检查与页面展示的版本号           |
+| 变量             | 默认                    | 说明                                        |
+| ---------------- | ----------------------- | ------------------------------------------- |
+| `PORT`           | `8080`                  | 监听端口                                    |
+| `DATABASE_PATH`  | `./data/magflow.db`     | SQLite 文件路径，`:memory:` 用于测试        |
+| `LOG_LEVEL`      | `info`                  | pino 日志级别                               |
+| `CORS_ORIGIN`    | `http://localhost:5173` | 允许的跨域来源，多个用逗号分隔              |
+| `APP_VERSION`    | `0.1.0-dev`             | 健康检查与页面展示的版本号                  |
+| `JWT_SECRET`     | 首次启动自动生成        | 访问令牌签名密钥，≥32 字符                  |
+| `QBIT_URL`       | 未设置                  | qBittorrent WebUI 地址，如 `http://qb:8080` |
+| `QBIT_USERNAME`  | 未设置                  | qBittorrent 用户名                          |
+| `QBIT_PASSWORD`  | 未设置                  | qBittorrent 密码                            |
+| `QBIT_SAVE_PATH` | 未设置                  | 可选，qBittorrent 内保存目录                |
+
+## 已实现能力
+
+- **多用户认证**：首个注册用户自动成为管理员；访问令牌 15 分钟、刷新令牌 30 天单次轮换，重复使用会吊销全部会话；管理员可建用户、停用、重置密码。
+- **多站点搜索**：Torznab、RSS/Atom、HTML（选择器可配）三类适配器，跨站点并行抓取、按 infohash 去重、按做种数排序；每站独立最小请求间隔，单站失败不影响整体。
+- **刷新任务**：每个任务一个关键词，可配刷新间隔、刷新次数上限、最低做种、包含/排除关键词、体积上限、每轮最多下载数、自动下载开关；调度器按 `next_refresh_at` 轮询，暂停/继续即时生效。
+- **下载与上传**：命中磁力去重后交给 qBittorrent；完成后自动上传到本机目录或 WebDAV（AList/OpenList 挂载阿里云盘、天翼云盘等），按任务配置保留做种或删除种子/文件；失败记录原因并冷却重试。
+- **通知**：ntfy、Bark、Telegram、Webhook 四种通道，可订阅刷新命中、任务完成、上传成功、失败事件；另提供 WebSocket 事件流。
+- **Web 控制台**：Apple HIG 风格，明暗色自适应，覆盖搜索、任务、下载、站点、存储、通知、用户、设置全部操作。
 
 ## 质量门禁
 
@@ -57,12 +71,12 @@ CI 在 GitHub Actions 上执行同一组命令（`.github/workflows/ci.yml`）�
 
 | 里程碑 | 内容                                     | 状态   |
 | ------ | ---------------------------------------- | ------ |
-| M0     | monorepo 骨架、健康检查、SQLite 迁移、CI | 进行中 |
-| M1     | 多用户认证、索引器与限速、搜索、监控任务 | 未开始 |
-| M2     | qBittorrent 联动、上传流水线、通知、E2E  | 未开始 |
-| M3     | Web 控制台（Apple HIG）                  | 未开始 |
-| M4     | 多架构镜像、compose、发布                | 未开始 |
-| M5     | Flutter Android App                      | 未开始 |
+| M0     | monorepo 骨架、健康检查、SQLite 迁移、CI | 完成   |
+| M1     | 多用户认证、搜索、刷新任务、上传、通知   | 完成   |
+| M2     | Web 控制台（Apple HIG）                  | 进行中 |
+| M3     | 多架构镜像、compose、部署文档            | 未开始 |
+| M4     | Flutter Android App                      | 未开始 |
+| M5     | E2E、发布打磨、校验和                    | 未开始 |
 
 ## 许可
 
