@@ -3,6 +3,11 @@ name: release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version, e.g. v0.1.0-rc.1'
+        required: true
 
 permissions:
   contents: write
@@ -56,11 +61,12 @@ jobs:
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
+          gh release create "$RELEASE_TAG" \
             app/build/app/outputs/flutter-apk/*.apk \
             app/build/app/outputs/flutter-apk/SHA256SUMS \
-            --title "MagFlow $GITHUB_REF_NAME" \
-            --notes "Docker 镜像：ghcr.io/${{ github.repository }}:$GITHUB_REF_NAME（amd64 + arm64，由 docker 工作流推送）。
+            --title "MagFlow $RELEASE_TAG" \
+            --notes "Docker 镜像：ghcr.io/${{ github.repository }}:$RELEASE_TAG（amd64 + arm64，由 docker 工作流推送）。
           Android APK 使用仓库 secrets 中配置的证书签名；未配置 secrets 时退回 Flutter 调试签名（可侧载，不能上架）。步骤见 docs/release.md。" \
-          || gh release upload "$GITHUB_REF_NAME" app/build/app/outputs/flutter-apk/*.apk app/build/app/outputs/flutter-apk/SHA256SUMS --clobber
+          || gh release upload "$RELEASE_TAG" app/build/app/outputs/flutter-apk/*.apk app/build/app/outputs/flutter-apk/SHA256SUMS --clobber

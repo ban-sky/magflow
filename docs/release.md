@@ -6,7 +6,7 @@
 - App：`app/pubspec.yaml` 的 `version: 0.1.0+1`
 - 打 tag：`git tag v0.1.0 && git push origin v0.1.0`
 
-打 tag 会触发两个工作流：
+打 tag 会触发两个工作流（也可以在 Actions 页面手动 `Run workflow`：`release` 填版本号、`docker` 填镜像 tag，用于没有本地 git 权限的环境）：
 
 | 工作流        | 产物                                                                                               | 位置                             |
 | ------------- | -------------------------------------------------------------------------------------------------- | -------------------------------- |
@@ -62,11 +62,11 @@ base64 -w0 magflow-release.p12 > magflow-release.b64
 
 Settings → Secrets and variables → Actions，新增：
 
-| Secret                      | 值                                |
-| --------------------------- | --------------------------------- |
-| `ANDROID_KEYSTORE_BASE64`   | `magflow-release.b64` 的内容      |
-| `ANDROID_KEYSTORE_PASSWORD` | 上面的 `PASSWORD`                 |
-| `ANDROID_KEY_ALIAS`         | `magflow`                         |
+| Secret                      | 值                                  |
+| --------------------------- | ----------------------------------- |
+| `ANDROID_KEYSTORE_BASE64`   | `magflow-release.b64` 的内容        |
+| `ANDROID_KEYSTORE_PASSWORD` | 上面的 `PASSWORD`                   |
+| `ANDROID_KEY_ALIAS`         | `magflow`                           |
 | `ANDROID_KEY_PASSWORD`      | 与 `ANDROID_KEYSTORE_PASSWORD` 相同 |
 
 证书与密码务必离线备份；丢失后同一包名无法覆盖升级。
