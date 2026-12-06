@@ -42,9 +42,44 @@
 - 数据库：停服务后用备份覆盖卷内容，再启动。
 - APK：安装上一版 APK 覆盖即可；服务端 API 保持向后兼容，破坏性变更会升 minor。
 
+## APK 签名
+
+`release` 工作流在 `app/android/app/build.gradle.kts` 读取 `android/key.properties`：CI 用仓库 secrets 生成密钥库与配置，缺失时退回调试签名。
+
+### 生成证书（本地执行，需要 JDK 的 keytool）
+
+```bash
+ALIAS=magflow
+PASSWORD='替换成强密码'
+keytool -genkeypair -v -keystore magflow-release.p12 -alias "$ALIAS" \
+  -keyalg RSA -keysize 2048 -validity 10000 -storetype PKCS12 \
+  -storepass "$PASSWORD" -keypass "$PASSWORD" \
+  -dname "CN=MagFlow, O=MagFlow, C=CN"
+base64 -w0 magflow-release.p12 > magflow-release.b64
+```
+
+### 写入 GitHub secrets
+
+Settings → Secrets and variables → Actions，新增：
+
+| Secret                      | 值                                |
+| --------------------------- | --------------------------------- |
+| `ANDROID_KEYSTORE_BASE64`   | `magflow-release.b64` 的内容      |
+| `ANDROID_KEYSTORE_PASSWORD` | 上面的 `PASSWORD`                 |
+| `ANDROID_KEY_ALIAS`         | `magflow`                         |
+| `ANDROID_KEY_PASSWORD`      | 与 `ANDROID_KEYSTORE_PASSWORD` 相同 |
+
+证书与密码务必离线备份；丢失后同一包名无法覆盖升级。
+
+### 验证
+
+```bash
+apksigner verify --print-certs app-arm64-v8a-release.apk
+```
+
 ## 已知限制
 
-- APK 目前用 Flutter 默认调试签名，能侧载但不能上架；正式签名需要提供 keystore（`android/key.properties` + CI secrets `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`），工作流尚未接入签名步骤。
+- APK 未配置签名 secrets 时退回 Flutter 调试签名，只能侧载；配置后为自签名证书（见「APK 签名」），仍不能直接上架 Google Play。
 - App 只做查看/触发，不做本地下载；通知依赖服务端通道与 App 内 WebSocket 事件。
 - 多架构镜像在 tag 构建时用 QEMU 模拟 arm64，构建时间较长（约 10–15 分钟）。
 - 网盘上传走 WebDAV，阿里云盘/天翼云盘需先由 AList/OpenList 挂载；未内置各网盘私有 API。
