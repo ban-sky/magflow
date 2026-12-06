@@ -1,0 +1,23 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+
+.env
+.env.*
+!.env.example
+
+data/
+.DS_Store
+.vscode/
+.idea/
+
+# Flutter / Android
+apps/mobile/build/
+apps/mobile/.dart_tool/
+apps/mobile/.flutter-plugins
+apps/mobile/android/.gradle/
+apps/mobile/android/local.properties
+*.jks
+*.keystore

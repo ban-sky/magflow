@@ -1,0 +1,24 @@
+{
+  "name": "magflow",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.7.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build:shared": "pnpm --filter @magflow/shared build",
+    "build": "pnpm build:shared && pnpm -r --if-present build",
+    "test": "pnpm build:shared && pnpm -r --if-present test",
+    "typecheck": "pnpm build:shared && pnpm -r --if-present typecheck",
+    "lint": "prettier --check .",
+    "format": "prettier --write .",
+    "dev:server": "pnpm --filter @magflow/server dev",
+    "dev:web": "pnpm --filter @magflow/web dev"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.2",
+    "typescript": "5.9.3"
+  }
+}
