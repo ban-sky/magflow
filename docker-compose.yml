@@ -1,0 +1,65 @@
+name: magflow
+
+# Minimal stack: MagFlow + qBittorrent, sharing one downloads volume.
+# The console is served by MagFlow itself, so only one port is exposed.
+#
+# 1. cp .env.example .env   (set JWT_SECRET)
+# 2. docker compose up -d --build
+# 3. open http://<host>:8080, first registration becomes admin
+# 4. in qBittorrent set the save path to /downloads and disable "bypass
+#    authentication for localhost" so MagFlow can talk to it.
+
+services:
+  magflow:
+    build:
+      context: .
+    image: magflow:local
+    restart: unless-stopped
+    ports:
+      - '8080:8080'
+    environment:
+      DATABASE_PATH: /data/magflow.db
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (at least 32 characters)}
+      QBIT_URL: http://qbittorrent:8080
+      QBIT_USERNAME: ${QBIT_USERNAME:-admin}
+      QBIT_PASSWORD: ${QBIT_PASSWORD:-adminadmin}
+      QBIT_SAVE_PATH: /downloads
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+    volumes:
+      - magflow-data:/data
+      - downloads:/downloads
+    depends_on:
+      - qbittorrent
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    restart: unless-stopped
+    environment:
+      PUID: 1000
+      PGID: 1000
+      TZ: Asia/Shanghai
+      WEBUI_PORT: 8080
+    ports:
+      # Expose the qBittorrent UI only if you need it; keep it LAN-bound.
+      - '127.0.0.1:8081:8080'
+    volumes:
+      - qbit-config:/config
+      - downloads:/downloads
+
+  # Optional: AList bridges Aliyun Drive / Tianyi Cloud / 115 … to WebDAV.
+  # After first start, run `docker compose exec alist alist admin set <password>`
+  # then add the WebDAV endpoint (http://alist:5244/dav) in MagFlow → 存储.
+  alist:
+    image: xhofe/alist:latest
+    profiles: ['alist']
+    restart: unless-stopped
+    ports:
+      - '5244:5244'
+    volumes:
+      - alist-data:/opt/alist/data
+
+volumes:
+  magflow-data:
+  downloads:
+  qbit-config:
+  alist-data:

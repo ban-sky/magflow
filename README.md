@@ -22,6 +22,16 @@
                                           阿里云盘 / 天翼 / WebDAV …
 ```
 
+## 快速部署（Docker）
+
+```bash
+git clone https://github.com/ban-sky/magflow.git && cd magflow
+cp .env.example .env   # 填入至少 32 位的 JWT_SECRET
+docker compose up -d --build
+```
+
+打开 `http://<服务器>:8080`，第一个注册的账号自动成为管理员。默认栈包含 MagFlow 与 qBittorrent，二者共享 `/downloads` 卷；需要阿里云盘/天翼云盘时用 `docker compose --profile alist up -d` 起 AList，再在「存储」页填 WebDAV 地址。完整步骤、反向代理、备份与回滚见 [docs/deploy.md](docs/deploy.md)。
+
 ## 本地开发
 
 要求：Node.js ≥ 22.12、pnpm 11。
@@ -74,7 +84,7 @@ CI 在 GitHub Actions 上执行同一组命令（`.github/workflows/ci.yml`）�
 | M0     | monorepo 骨架、健康检查、SQLite 迁移、CI | 完成   |
 | M1     | 多用户认证、搜索、刷新任务、上传、通知   | 完成   |
 | M2     | Web 控制台（Apple HIG）                  | 进行中 |
-| M3     | 多架构镜像、compose、部署文档            | 未开始 |
+| M3     | 多架构镜像、compose、部署文档            | 进行中 |
 | M4     | Flutter Android App                      | 未开始 |
 | M5     | E2E、发布打磨、校验和                    | 未开始 |
 

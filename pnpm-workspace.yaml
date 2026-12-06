@@ -8,3 +8,6 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - jose@6.3.0
+
+injectWorkspacePackages: true
+forceLegacyDeploy: true
