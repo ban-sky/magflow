@@ -110,3 +110,67 @@ export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 export const resetPasswordSchema = z.object({ password: passwordSchema });
 
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+export const siteKindSchema = z.enum(['torznab', 'rss', 'html']);
+export type SiteKind = z.infer<typeof siteKindSchema>;
+
+export const siteSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: siteKindSchema,
+  url: z.string(),
+  apiKey: z.string().nullable(),
+  options: z.record(z.string(), z.unknown()),
+  enabled: z.boolean(),
+  minIntervalSec: z.number().int().positive(),
+  lastFetchAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+
+export type SitePublic = z.infer<typeof siteSchema>;
+
+export const createSiteSchema = z.object({
+  name: z.string().trim().min(1, '站点名称不能为空').max(64),
+  kind: siteKindSchema,
+  url: z.url('站点地址必须是合法 URL'),
+  apiKey: z.string().trim().min(1).max(200).optional(),
+  options: z.record(z.string(), z.unknown()).default({}),
+  enabled: z.boolean().default(true),
+  minIntervalSec: z.number().int().min(1).max(3600).default(10),
+});
+
+export type CreateSiteInput = z.infer<typeof createSiteSchema>;
+
+export const updateSiteSchema = createSiteSchema
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个要修改的字段' });
+
+export type UpdateSiteInput = z.infer<typeof updateSiteSchema>;
+
+export const searchHitSchema = z.object({
+  siteId: z.string(),
+  siteName: z.string(),
+  title: z.string(),
+  magnet: z.string(),
+  sizeBytes: z.number().nullable(),
+  seeders: z.number().nullable(),
+  publishedAt: z.string().nullable(),
+});
+
+export type SearchHit = z.infer<typeof searchHitSchema>;
+
+export const searchFailureSchema = z.object({
+  siteId: z.string(),
+  siteName: z.string(),
+  message: z.string(),
+});
+
+export type SearchFailure = z.infer<typeof searchFailureSchema>;
+
+export const searchResponseSchema = z.object({
+  query: z.string(),
+  results: z.array(searchHitSchema),
+  failures: z.array(searchFailureSchema),
+});
+
+export type SearchResponse = z.infer<typeof searchResponseSchema>;

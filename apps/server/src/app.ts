@@ -9,15 +9,25 @@ import { resolveJwtSecret } from './lib/secret.js';
 import { loggerOptions } from './logger.js';
 import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
+import { searchRoutes } from './routes/search.js';
+import { siteRoutes } from './routes/sites.js';
 import { userRoutes } from './routes/users.js';
 import { AuthService } from './services/auth.js';
+import { SearchService } from './services/search.js';
+import { SitesService } from './services/sites.js';
+import type { FetchText } from './sites/adapters.js';
+import { defaultFetchText } from './sites/fetch.js';
+import { SiteRateLimiter } from './sites/rate-limit.js';
 
 export interface BuildAppOptions {
   config: Config;
   db: Db;
+  fetchText?: FetchText;
+  searchLimiter?: SiteRateLimiter;
 }
 
-export function buildApp({ config, db }: BuildAppOptions) {
+export function buildApp(options: BuildAppOptions) {
+  const { config, db } = options;
   const app = Fastify({
     logger: loggerOptions(config),
     trustProxy: true,
@@ -52,6 +62,16 @@ export function buildApp({ config, db }: BuildAppOptions) {
   app.register(healthRoutes(db, config.APP_VERSION));
   app.register(authRoutes(auth));
   app.register(userRoutes(auth));
+
+  const sites = new SitesService(db);
+  const search = new SearchService(
+    db,
+    options.fetchText ?? defaultFetchText,
+    options.searchLimiter ?? new SiteRateLimiter(),
+  );
+
+  app.register(siteRoutes(sites));
+  app.register(searchRoutes(search));
 
   app.setNotFoundHandler((request, reply) => {
     reply

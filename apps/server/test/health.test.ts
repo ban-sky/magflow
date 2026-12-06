@@ -56,12 +56,13 @@ describe('health endpoints', () => {
     expect(tables).toContain('users');
     expect(tables).toContain('app_settings');
     expect(tables).toContain('refresh_tokens');
+    expect(tables).toContain('sites');
     expect(tables).toContain('schema_migrations');
 
     const applied = db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get() as {
       count: number;
     };
-    expect(applied.count).toBe(2);
+    expect(applied.count).toBe(3);
   });
 
   it('returns a structured 404 error', async () => {
