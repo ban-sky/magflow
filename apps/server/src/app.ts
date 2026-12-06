@@ -1,10 +1,16 @@
 import cors from '@fastify/cors';
 import Fastify from 'fastify';
 import { apiError } from '@magflow/shared';
+import { ZodError } from 'zod';
 import type { Config } from './config.js';
 import type { Db } from './db/index.js';
+import { AppError } from './lib/errors.js';
+import { resolveJwtSecret } from './lib/secret.js';
 import { loggerOptions } from './logger.js';
+import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
+import { userRoutes } from './routes/users.js';
+import { AuthService } from './services/auth.js';
 
 export interface BuildAppOptions {
   config: Config;
@@ -18,11 +24,34 @@ export function buildApp({ config, db }: BuildAppOptions) {
     bodyLimit: 1024 * 1024,
   });
 
+  const auth = new AuthService({ db, secret: resolveJwtSecret(config, db) });
+
+  app.decorateRequest('user', null);
+
+  app.decorate('authenticate', async (request) => {
+    const header = request.headers.authorization;
+    if (!header?.startsWith('Bearer ')) {
+      throw new AppError(401, 'missing_token', '缺少访问令牌');
+    }
+    request.user = await auth.authenticateToken(header.slice('Bearer '.length).trim());
+  });
+
+  app.decorate('requireAdmin', async (request) => {
+    if (!request.user) {
+      throw new AppError(401, 'missing_token', '缺少访问令牌');
+    }
+    if (request.user.role !== 'admin') {
+      throw new AppError(403, 'admin_required', '需要管理员权限');
+    }
+  });
+
   app.register(cors, {
     origin: config.CORS_ORIGIN === '*' ? true : config.CORS_ORIGIN.split(',').map((s) => s.trim()),
   });
 
   app.register(healthRoutes(db, config.APP_VERSION));
+  app.register(authRoutes(auth));
+  app.register(userRoutes(auth));
 
   app.setNotFoundHandler((request, reply) => {
     reply
@@ -31,6 +60,23 @@ export function buildApp({ config, db }: BuildAppOptions) {
   });
 
   app.setErrorHandler((error, request, reply) => {
+    if (error instanceof AppError) {
+      request.log.warn(
+        { code: error.code, statusCode: error.statusCode },
+        `request rejected: ${error.message}`,
+      );
+      reply.status(error.statusCode).send(apiError(error.code, error.message));
+      return;
+    }
+
+    if (error instanceof ZodError) {
+      const message = error.issues
+        .map((issue) => `${issue.path.join('.') || '(body)'}: ${issue.message}`)
+        .join('; ');
+      reply.status(400).send(apiError('validation_error', message));
+      return;
+    }
+
     request.log.error({ err: error }, 'request failed');
     const normalized = normalizeError(error);
     reply.status(normalized.statusCode).send(apiError(normalized.code, normalized.message));

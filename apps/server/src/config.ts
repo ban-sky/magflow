@@ -8,6 +8,7 @@ const envSchema = z.object({
   DATABASE_PATH: z.string().default('./data/magflow.db'),
   APP_VERSION: z.string().default('0.1.0-dev'),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET 至少需要 32 个字符').optional(),
 });
 
 export type Config = z.infer<typeof envSchema> & { isProd: boolean };
