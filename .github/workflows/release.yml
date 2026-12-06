@@ -1,0 +1,60 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: Build APK and publish release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform
+        run: |
+          flutter create --platforms=android --org com.magflow --project-name magflow_app /tmp/magflow_scaffold
+          cp -r /tmp/magflow_scaffold/android app/android
+          python3 - <<'PY'
+          path = 'app/android/app/src/main/AndroidManifest.xml'
+          manifest = open(path).read()
+          manifest = manifest.replace(
+              '<application',
+              '<uses-permission android:name="android.permission.INTERNET" />\n    <application android:usesCleartextTraffic="true"',
+              1,
+          )
+          open(path, 'w').write(manifest)
+          PY
+
+      - name: Build release APKs
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build apk --release --split-per-abi
+
+      - name: Checksums
+        working-directory: app
+        run: |
+          cd build/app/outputs/flutter-apk
+          sha256sum *.apk > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            app/build/app/outputs/flutter-apk/*.apk \
+            app/build/app/outputs/flutter-apk/SHA256SUMS \
+            --title "MagFlow $GITHUB_REF_NAME" \
+            --notes "Docker 镜像：ghcr.io/${{ github.repository }}:$GITHUB_REF_NAME（amd64 + arm64，由 docker 工作流推送）。
+          Android APK 使用 Flutter 默认调试签名，可直接侧载，不能上架 Google Play；正式签名见 docs/release.md。" \
+          || gh release upload "$GITHUB_REF_NAME" app/build/app/outputs/flutter-apk/*.apk app/build/app/outputs/flutter-apk/SHA256SUMS --clobber

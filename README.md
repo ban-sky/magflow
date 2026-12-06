@@ -78,6 +78,23 @@ pnpm build       # shared → server → web
 
 CI 在 GitHub Actions 上执行同一组命令（`.github/workflows/ci.yml`）。
 
+## 构建与产物
+
+| 目标         | 命令 / 工作流                                               | 产物                                                    |
+| ------------ | ----------------------------------------------------------- | ------------------------------------------------------- |
+| 服务端 + Web | `pnpm build`                                                | `apps/server/dist`、`apps/web/dist`（Fastify 托管 SPA） |
+| 容器镜像     | `docker build -t magflow:dev .`；`docker` 工作流            | 单架构（分支）/ amd64+arm64（tag）                      |
+| Android APK  | `app` 工作流（debug）、`release` 工作流（tag，按 ABI 拆分） | Actions artifact / GitHub Release                       |
+| 发布         | `git tag v0.1.0 && git push origin v0.1.0`                  | 镜像 + APK + `SHA256SUMS`                               |
+
+App 的 `android/` 平台工程由 CI 用 `flutter create` 生成，仓库只保留 `lib/` 与 `pubspec.yaml`；本地构建方式见 [app/README.md](app/README.md)。
+
+## 文档
+
+- [部署手册](docs/deploy.md)：compose、qBittorrent、AList、反代、备份与回滚
+- [发布与验收](docs/release.md)：版本号、tag 流程、校验和、已知限制
+- [App](app/README.md)：本地运行与签名说明
+
 ## 状态
 
 | 里程碑 | 内容                                     | 状态   |
@@ -85,9 +102,9 @@ CI 在 GitHub Actions 上执行同一组命令（`.github/workflows/ci.yml`）�
 | M0     | monorepo 骨架、健康检查、SQLite 迁移、CI | 完成   |
 | M1     | 多用户认证、搜索、刷新任务、上传、通知   | 完成   |
 | M2     | Web 控制台（Apple HIG）                  | 完成   |
-| M3     | 多架构镜像、compose、部署文档            | 进行中 |
-| M4     | Flutter Android App                      | 进行中 |
-| M5     | E2E、发布打磨、校验和                    | 未开始 |
+| M3     | 多架构镜像、compose、部署文档            | 完成   |
+| M4     | Flutter Android App                      | 完成   |
+| M5     | E2E、发布打磨、校验和                    | 进行中 |
 
 ## 许可
 
