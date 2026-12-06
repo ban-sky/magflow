@@ -176,6 +176,10 @@ export const searchResponseSchema = z.object({
 
 export type SearchResponse = z.infer<typeof searchResponseSchema>;
 
+export const postActionSchema = z.enum(['keep', 'delete_torrent', 'delete_torrent_and_files']);
+
+export type PostAction = z.infer<typeof postActionSchema>;
+
 export const taskStatusSchema = z.enum(['active', 'paused', 'completed']);
 
 export type TaskStatus = z.infer<typeof taskStatusSchema>;
@@ -207,6 +211,8 @@ export const taskSchema = z.object({
   includeKeywords: z.array(z.string()),
   excludeKeywords: z.array(z.string()),
   maxSizeGb: z.number().nullable(),
+  storageId: z.string().nullable(),
+  postAction: postActionSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -225,6 +231,8 @@ export const createTaskSchema = z.object({
   includeKeywords: z.array(z.string().trim().min(1)).max(50).default([]),
   excludeKeywords: z.array(z.string().trim().min(1)).max(50).default([]),
   maxSizeGb: z.number().min(0).max(100_000).nullable().default(null),
+  storageId: z.string().nullable().default(null),
+  postAction: postActionSchema.default('keep'),
 });
 
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
@@ -242,6 +250,8 @@ export const updateTaskSchema = z
     includeKeywords: z.array(z.string().trim().min(1)).max(50).optional(),
     excludeKeywords: z.array(z.string().trim().min(1)).max(50).optional(),
     maxSizeGb: z.number().min(0).max(100_000).nullable().optional(),
+    storageId: z.string().nullable().optional(),
+    postAction: postActionSchema.optional(),
     status: taskStatusSchema.optional(),
   })
   .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个字段' });
@@ -255,7 +265,46 @@ export const downloadSchema = z.object({
   magnet: z.string(),
   siteId: z.string().nullable(),
   status: downloadStatusSchema,
+  progress: z.number(),
+  remotePath: z.string().nullable(),
+  error: z.string().nullable(),
   createdAt: z.string(),
 });
 
 export type Download = z.infer<typeof downloadSchema>;
+
+export const storageKindSchema = z.enum(['local', 'webdav']);
+
+export type StorageKind = z.infer<typeof storageKindSchema>;
+
+export const storageSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: storageKindSchema,
+  enabled: z.boolean(),
+  detail: z.string(),
+  createdAt: z.string(),
+});
+
+export type Storage = z.infer<typeof storageSchema>;
+
+const storageConfigValue = z.union([z.string(), z.number(), z.boolean()]);
+
+export const createStorageSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  kind: storageKindSchema,
+  enabled: z.boolean().default(true),
+  config: z.record(z.string(), storageConfigValue).default({}),
+});
+
+export type CreateStorageInput = z.infer<typeof createStorageSchema>;
+
+export const updateStorageSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80).optional(),
+    enabled: z.boolean().optional(),
+    config: z.record(z.string(), storageConfigValue).optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个字段' });
+
+export type UpdateStorageInput = z.infer<typeof updateStorageSchema>;

@@ -7,6 +7,7 @@ import type { Db } from './db/index.js';
 import {
   createDisabledAdder,
   createQbittorrentAdder,
+  createQbittorrentDownloader,
   QbittorrentClient,
   type MagnetAdder,
 } from './downloader/qbittorrent.js';
@@ -15,14 +16,18 @@ import { resolveJwtSecret } from './lib/secret.js';
 import { loggerOptions } from './logger.js';
 import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
+import { downloadRoutes } from './routes/downloads.js';
 import { searchRoutes } from './routes/search.js';
 import { siteRoutes } from './routes/sites.js';
+import { storageRoutes } from './routes/storages.js';
 import { taskRoutes } from './routes/tasks.js';
 import { userRoutes } from './routes/users.js';
 import { AuthService } from './services/auth.js';
 import { SearchService } from './services/search.js';
 import { SitesService } from './services/sites.js';
+import { StoragesService } from './services/storages.js';
 import { TaskService } from './services/tasks.js';
+import { TransferService, type TorrentDownloader } from './services/transfers.js';
 import type { FetchText } from './sites/adapters.js';
 import { defaultFetchText } from './sites/fetch.js';
 import { SiteRateLimiter } from './sites/rate-limit.js';
@@ -34,6 +39,7 @@ export interface BuildAppOptions {
   searchLimiter?: SiteRateLimiter;
   magnetAdder?: MagnetAdder;
   taskService?: TaskService;
+  torrentDownloader?: TorrentDownloader;
 }
 
 export function buildApp(options: BuildAppOptions) {
@@ -90,9 +96,18 @@ export function buildApp(options: BuildAppOptions) {
 
   app.decorate('tasks', tasks);
 
+  const storages = new StoragesService(db);
+  const downloader = options.torrentDownloader ?? buildTorrentDownloader(config);
+  const transfer = downloader ? new TransferService(db, downloader, storages) : null;
+
+  app.decorate('storages', storages);
+  app.decorate('transfer', transfer);
+
   app.register(siteRoutes(sites));
   app.register(searchRoutes(search));
   app.register(taskRoutes(tasks));
+  app.register(storageRoutes(storages));
+  app.register(downloadRoutes(db));
 
   app.setNotFoundHandler((request, reply) => {
     reply
@@ -139,6 +154,21 @@ function buildMagnetAdder(config: Config): MagnetAdder {
   });
 
   return createQbittorrentAdder(client);
+}
+
+function buildTorrentDownloader(config: Config): TorrentDownloader | null {
+  if (!config.QBIT_URL || !config.QBIT_USERNAME || !config.QBIT_PASSWORD) {
+    return null;
+  }
+
+  const client = new QbittorrentClient({
+    baseUrl: config.QBIT_URL.replace(/\/$/, ''),
+    username: config.QBIT_USERNAME,
+    password: config.QBIT_PASSWORD,
+    savePath: config.QBIT_SAVE_PATH,
+  });
+
+  return createQbittorrentDownloader(client);
 }
 
 interface NormalizedError {

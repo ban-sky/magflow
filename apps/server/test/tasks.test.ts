@@ -70,6 +70,8 @@ const createDefault = (tasks: TaskService, overrides: Record<string, unknown> = 
     includeKeywords: [],
     excludeKeywords: [],
     maxSizeGb: null,
+    storageId: null,
+    postAction: 'keep',
     ...overrides,
   } as Parameters<TaskService['create']>[0]);
 

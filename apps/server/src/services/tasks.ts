@@ -5,6 +5,7 @@ import type {
   SearchFailure,
   SearchHit,
   SearchResponse,
+  PostAction,
   Task,
   TaskStatus,
   UpdateTaskInput,
@@ -40,6 +41,8 @@ interface TaskRow {
   include_keywords: string;
   exclude_keywords: string;
   max_size_gb: number | null;
+  storage_id: string | null;
+  post_action: string;
   created_at: string;
   updated_at: string;
 }
@@ -78,8 +81,9 @@ export class TaskService {
         `INSERT INTO tasks (
            id, name, query, site_ids, interval_sec, refresh_limit, refresh_count,
            last_refresh_at, next_refresh_at, status, auto_download, download_limit,
-           min_seeders, include_keywords, exclude_keywords, max_size_gb, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, 0, NULL, ?, 'active', ?, ?, ?, ?, ?, ?, ?, ?)`,
+           min_seeders, include_keywords, exclude_keywords, max_size_gb, storage_id, post_action,
+           created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, 0, NULL, ?, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -95,6 +99,8 @@ export class TaskService {
         JSON.stringify(input.includeKeywords),
         JSON.stringify(input.excludeKeywords),
         input.maxSizeGb,
+        input.storageId,
+        input.postAction,
         iso(now),
         iso(now),
       );
@@ -125,7 +131,7 @@ export class TaskService {
            name = ?, query = ?, site_ids = ?, interval_sec = ?, refresh_limit = ?,
            status = ?, auto_download = ?, download_limit = ?, min_seeders = ?,
            include_keywords = ?, exclude_keywords = ?, max_size_gb = ?,
-           next_refresh_at = ?, updated_at = ?
+           storage_id = ?, post_action = ?, next_refresh_at = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -141,6 +147,8 @@ export class TaskService {
         JSON.stringify(merged.includeKeywords),
         JSON.stringify(merged.excludeKeywords),
         merged.maxSizeGb,
+        merged.storageId,
+        merged.postAction,
         nextRefreshAt,
         iso(now),
         id,
@@ -166,6 +174,9 @@ export class TaskService {
       magnet: string;
       site_id: string | null;
       status: string;
+      progress: number;
+      remote_path: string | null;
+      error: string | null;
       created_at: string;
     }>;
 
@@ -176,6 +187,9 @@ export class TaskService {
       magnet: row.magnet,
       siteId: row.site_id,
       status: row.status as Download['status'],
+      progress: row.progress,
+      remotePath: row.remote_path,
+      error: row.error,
       createdAt: row.created_at,
     }));
   }
@@ -360,6 +374,8 @@ function toTask(row: TaskRow): Task {
     includeKeywords: JSON.parse(row.include_keywords) as string[],
     excludeKeywords: JSON.parse(row.exclude_keywords) as string[],
     maxSizeGb: row.max_size_gb,
+    storageId: row.storage_id,
+    postAction: row.post_action as PostAction,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

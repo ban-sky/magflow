@@ -1,6 +1,8 @@
 import type { AuthUser } from '@magflow/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { StoragesService } from './services/storages.js';
 import type { TaskService } from './services/tasks.js';
+import type { TransferService } from './services/transfers.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -11,5 +13,7 @@ declare module 'fastify' {
     authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
     requireAdmin: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
     tasks: TaskService;
+    storages: StoragesService;
+    transfer: TransferService | null;
   }
 }

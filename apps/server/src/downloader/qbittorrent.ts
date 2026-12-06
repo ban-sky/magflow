@@ -1,4 +1,5 @@
 import type { FetchText } from '../sites/adapters.js';
+import type { TorrentDownloader } from '../services/transfers.js';
 
 export interface QbittorrentOptions {
   baseUrl: string;
@@ -160,3 +161,22 @@ export function createDisabledAdder(): MagnetAdder {
 }
 
 export type { FetchText };
+
+export function createQbittorrentDownloader(client: QbittorrentClient): TorrentDownloader {
+  return {
+    async list() {
+      const torrents = await client.listTorrents();
+      return torrents.map((torrent) => ({
+        hash: torrent.hash,
+        name: torrent.name,
+        progress: torrent.progress,
+        savePath: torrent.save_path,
+        contentPath: torrent.content_path ?? null,
+        state: torrent.state,
+      }));
+    },
+    async remove(hash, deleteFiles) {
+      await client.deleteTorrent(hash, deleteFiles);
+    },
+  };
+}

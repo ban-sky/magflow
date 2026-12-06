@@ -1,8 +1,10 @@
 import type { TaskService } from './services/tasks.js';
+import type { TransferService } from './services/transfers.js';
 
 export interface SchedulerOptions {
   intervalMs?: number;
   onError?: (error: unknown) => void;
+  transfer?: TransferService;
 }
 
 /**
@@ -20,6 +22,11 @@ export function startTaskScheduler(tasks: TaskService, options: SchedulerOptions
     busy = true;
     void tasks
       .tick()
+      .then(async () => {
+        if (options.transfer) {
+          await options.transfer.sync();
+        }
+      })
       .catch((error: unknown) => options.onError?.(error))
       .finally(() => {
         busy = false;

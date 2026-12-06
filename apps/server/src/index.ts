@@ -8,6 +8,7 @@ const db = openDatabase(config.DATABASE_PATH);
 const app = buildApp({ config, db });
 
 const stopScheduler = startTaskScheduler(app.tasks, {
+  transfer: app.transfer ?? undefined,
   onError: (error) => app.log.error({ err: error }, 'task scheduler tick failed'),
 });
 
