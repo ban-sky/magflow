@@ -2,6 +2,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { AppEvent } from '@magflow/shared';
 import { openDatabase } from '../src/db/index.js';
 import type { Db } from '../src/db/index.js';
 import { StoragesService } from '../src/services/storages.js';
@@ -26,6 +27,7 @@ interface Fixture {
   storageDir: string;
   sourceDir: string;
   removed: Array<{ hash: string; deleteFiles: boolean }>;
+  events: AppEvent[];
   makeService: (torrents: TorrentSnapshot[], options?: { clock?: () => number }) => TransferService;
 }
 
@@ -38,6 +40,7 @@ async function fixture(): Promise<Fixture> {
   const db = openDatabase(':memory:');
   const storages = new StoragesService(db);
   const removed: Array<{ hash: string; deleteFiles: boolean }> = [];
+  const events: AppEvent[] = [];
 
   const makeService = (torrents: TorrentSnapshot[], options: { clock?: () => number } = {}) => {
     const downloader: TorrentDownloader = {
@@ -48,10 +51,13 @@ async function fixture(): Promise<Fixture> {
         removed.push({ hash, deleteFiles });
       },
     };
-    return new TransferService(db, downloader, storages, options);
+    return new TransferService(db, downloader, storages, {
+      ...options,
+      onEvent: (event) => events.push(event),
+    });
   };
 
-  return { db, storages, storageDir, sourceDir, removed, makeService };
+  return { db, storages, storageDir, sourceDir, removed, events, makeService };
 }
 
 function seedTask(
@@ -126,6 +132,7 @@ describe('TransferService', () => {
 
     expect(ctx.removed).toEqual([{ hash: 'AAAA', deleteFiles: false }]);
     expect(row.torrent_deleted).toBe(1);
+    expect(ctx.events.map((event) => event.type)).toContain('download.uploaded');
   });
 
   it('tracks progress while downloading and uploads only once', async () => {

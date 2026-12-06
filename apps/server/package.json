@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
+    "@fastify/websocket": "^11.3.8",
     "@magflow/shared": "workspace:*",
     "better-sqlite3": "^13.2.0",
     "cheerio": "^1.2.0",

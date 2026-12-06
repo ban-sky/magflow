@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  AppEvent,
   CreateTaskInput,
   Download,
   SearchFailure,
@@ -57,6 +58,7 @@ export class TaskService {
     private readonly search: SearchRunner,
     private readonly adder: MagnetAdder,
     private readonly clock: () => number = Date.now,
+    private readonly onEvent: (event: AppEvent) => void = () => {},
   ) {}
 
   list(): Task[] {
@@ -327,7 +329,29 @@ export class TaskService {
       )
       .run(refreshCount, iso(now), nextRefreshAt, status, iso(now), id);
 
-    return { task: this.get(id), added, skipped, failed, failures: response.failures };
+    const updated = this.get(id);
+
+    if (added > 0) {
+      this.onEvent({
+        type: 'task.refreshed',
+        title: `「${task.name}」发现新资源`,
+        body: `新增 ${added} 个下载任务，跳过 ${skipped} 个，失败 ${failed} 个。`,
+        data: { taskId: id, added, skipped, failed },
+        at: iso(now),
+      });
+    }
+
+    if (completed) {
+      this.onEvent({
+        type: 'task.completed',
+        title: `「${task.name}」已完成`,
+        body: `已刷新 ${refreshCount} 次，任务自动停止。`,
+        data: { taskId: id, refreshCount },
+        at: iso(now),
+      });
+    }
+
+    return { task: updated, added, skipped, failed, failures: response.failures };
   }
 }
 

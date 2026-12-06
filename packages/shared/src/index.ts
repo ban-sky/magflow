@@ -308,3 +308,61 @@ export const updateStorageSchema = z
   .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个字段' });
 
 export type UpdateStorageInput = z.infer<typeof updateStorageSchema>;
+
+export const notificationKindSchema = z.enum(['ntfy', 'bark', 'telegram', 'webhook']);
+
+export type NotificationKind = z.infer<typeof notificationKindSchema>;
+
+export const notificationEventTypeSchema = z.enum([
+  'task.refreshed',
+  'task.completed',
+  'download.uploaded',
+  'download.failed',
+]);
+
+export type NotificationEventType = z.infer<typeof notificationEventTypeSchema>;
+
+export const appEventSchema = z.object({
+  type: notificationEventTypeSchema,
+  title: z.string(),
+  body: z.string(),
+  data: z.record(z.string(), z.unknown()).optional(),
+  at: z.string(),
+});
+
+export type AppEvent = z.infer<typeof appEventSchema>;
+
+export const notificationChannelSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: notificationKindSchema,
+  enabled: z.boolean(),
+  events: z.array(z.string()),
+  detail: z.string(),
+  createdAt: z.string(),
+});
+
+export type NotificationChannel = z.infer<typeof notificationChannelSchema>;
+
+const channelConfigValue = z.union([z.string(), z.number(), z.boolean()]);
+
+export const createNotificationChannelSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  kind: notificationKindSchema,
+  enabled: z.boolean().default(true),
+  events: z.array(notificationEventTypeSchema).default([]),
+  config: z.record(z.string(), channelConfigValue).default({}),
+});
+
+export type CreateNotificationChannelInput = z.infer<typeof createNotificationChannelSchema>;
+
+export const updateNotificationChannelSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80).optional(),
+    enabled: z.boolean().optional(),
+    events: z.array(notificationEventTypeSchema).optional(),
+    config: z.record(z.string(), channelConfigValue).optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个字段' });
+
+export type UpdateNotificationChannelInput = z.infer<typeof updateNotificationChannelSchema>;

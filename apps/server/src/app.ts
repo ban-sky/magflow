@@ -11,12 +11,15 @@ import {
   QbittorrentClient,
   type MagnetAdder,
 } from './downloader/qbittorrent.js';
+import { EventBus } from './events.js';
 import { AppError } from './lib/errors.js';
 import { resolveJwtSecret } from './lib/secret.js';
 import { loggerOptions } from './logger.js';
 import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
 import { downloadRoutes } from './routes/downloads.js';
+import { eventRoutes } from './routes/events.js';
+import { notificationRoutes } from './routes/notifications.js';
 import { searchRoutes } from './routes/search.js';
 import { siteRoutes } from './routes/sites.js';
 import { storageRoutes } from './routes/storages.js';
@@ -24,6 +27,7 @@ import { taskRoutes } from './routes/tasks.js';
 import { userRoutes } from './routes/users.js';
 import { AuthService } from './services/auth.js';
 import { SearchService } from './services/search.js';
+import { NotificationService } from './services/notifications.js';
 import { SitesService } from './services/sites.js';
 import { StoragesService } from './services/storages.js';
 import { TaskService } from './services/tasks.js';
@@ -40,6 +44,7 @@ export interface BuildAppOptions {
   magnetAdder?: MagnetAdder;
   taskService?: TaskService;
   torrentDownloader?: TorrentDownloader;
+  notificationFetch?: typeof fetch;
 }
 
 export function buildApp(options: BuildAppOptions) {
@@ -51,6 +56,7 @@ export function buildApp(options: BuildAppOptions) {
   });
 
   const auth = new AuthService({ db, secret: resolveJwtSecret(config, db) });
+  const bus = new EventBus((error) => app.log.error({ err: error }, 'event handler failed'));
 
   app.decorateRequest('user', null);
 
@@ -92,14 +98,25 @@ export function buildApp(options: BuildAppOptions) {
       db,
       (query, siteIds) => search.search(query, siteIds),
       options.magnetAdder ?? buildMagnetAdder(config),
+      undefined,
+      (event) => bus.emit(event),
     );
 
   app.decorate('tasks', tasks);
 
   const storages = new StoragesService(db);
   const downloader = options.torrentDownloader ?? buildTorrentDownloader(config);
-  const transfer = downloader ? new TransferService(db, downloader, storages) : null;
+  const transfer = downloader
+    ? new TransferService(db, downloader, storages, { onEvent: (event) => bus.emit(event) })
+    : null;
 
+  const notifications = new NotificationService(db, options.notificationFetch ?? fetch, (error) =>
+    app.log.error({ err: error }, 'notification delivery failed'),
+  );
+  notifications.subscribe(bus);
+
+  app.decorate('events', bus);
+  app.decorate('notifications', notifications);
   app.decorate('storages', storages);
   app.decorate('transfer', transfer);
 
@@ -108,6 +125,8 @@ export function buildApp(options: BuildAppOptions) {
   app.register(taskRoutes(tasks));
   app.register(storageRoutes(storages));
   app.register(downloadRoutes(db));
+  app.register(notificationRoutes(notifications));
+  app.register(eventRoutes(auth));
 
   app.setNotFoundHandler((request, reply) => {
     reply

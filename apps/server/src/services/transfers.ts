@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
+import type { AppEvent } from '@magflow/shared';
 import type { Db } from '../db/index.js';
 import type { StoragesService } from './storages.js';
 
@@ -26,6 +27,7 @@ export interface TransferSyncResult {
 export interface TransferOptions {
   clock?: () => number;
   retryMs?: number;
+  onEvent?: (event: AppEvent) => void;
 }
 
 interface PendingRow {
@@ -49,6 +51,7 @@ const COMPLETE = 0.999;
 export class TransferService {
   private readonly clock: () => number;
   private readonly retryMs: number;
+  private readonly onEvent: (event: AppEvent) => void;
 
   constructor(
     private readonly db: Db,
@@ -58,6 +61,7 @@ export class TransferService {
   ) {
     this.clock = options.clock ?? Date.now;
     this.retryMs = options.retryMs ?? 5 * 60 * 1000;
+    this.onEvent = options.onEvent ?? (() => {});
   }
 
   async sync(): Promise<TransferSyncResult> {
@@ -102,7 +106,7 @@ export class TransferService {
 
       const storageId = row.task_storage_id ?? this.storages.firstEnabled();
       if (!storageId) {
-        this.markFailed(row.id, '未配置上传存储');
+        this.markFailed(row.id, row.title, '未配置上传存储');
         failed += 1;
         continue;
       }
@@ -125,6 +129,13 @@ export class TransferService {
           )
           .run(storageId, remotePath, new Date(now).toISOString(), row.id);
         uploaded += 1;
+        this.onEvent({
+          type: 'download.uploaded',
+          title: '上传完成',
+          body: `「${row.title}」已上传至 ${remotePath}`,
+          data: { downloadId: row.id, remotePath },
+          at: new Date(now).toISOString(),
+        });
 
         if (row.post_action !== 'keep') {
           await this.downloader.remove(
@@ -134,7 +145,7 @@ export class TransferService {
           this.db.prepare('UPDATE downloads SET torrent_deleted = 1 WHERE id = ?').run(row.id);
         }
       } catch (error) {
-        this.markFailed(row.id, error instanceof Error ? error.message : '上传失败');
+        this.markFailed(row.id, row.title, error instanceof Error ? error.message : '上传失败');
         failed += 1;
       }
     }
@@ -142,7 +153,14 @@ export class TransferService {
     return { tracked, uploaded, failed };
   }
 
-  private markFailed(id: string, message: string): void {
+  private markFailed(id: string, title: string, message: string): void {
+    this.onEvent({
+      type: 'download.failed',
+      title: '上传失败',
+      body: `「${title}」上传失败：${message}`,
+      data: { downloadId: id },
+      at: new Date(this.clock()).toISOString(),
+    });
     this.db
       .prepare("UPDATE downloads SET status = 'failed', error = ?, attempt_at = ? WHERE id = ?")
       .run(message, new Date(this.clock()).toISOString(), id);

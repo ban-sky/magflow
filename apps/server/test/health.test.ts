@@ -62,7 +62,7 @@ describe('health endpoints', () => {
     const applied = db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get() as {
       count: number;
     };
-    expect(applied.count).toBe(5);
+    expect(applied.count).toBe(6);
   });
 
   it('returns a structured 404 error', async () => {
