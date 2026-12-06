@@ -84,10 +84,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
         run: |
+          prerelease=""
+          if [[ "$RELEASE_TAG" == *-* ]]; then prerelease="--prerelease"; fi
           gh release create "$RELEASE_TAG" \
             app/build/app/outputs/flutter-apk/*.apk \
             app/build/app/outputs/flutter-apk/SHA256SUMS \
-            --title "MagFlow $RELEASE_TAG" \
+            --title "MagFlow $RELEASE_TAG" $prerelease \
             --notes "Docker 镜像：ghcr.io/${{ github.repository }}:$RELEASE_TAG（amd64 + arm64，由 docker 工作流推送）。
           Android APK 使用仓库 secrets 中配置的证书签名；未配置 secrets 时退回 Flutter 调试签名（可侧载，不能上架）。步骤见 docs/release.md。" \
           || gh release upload "$RELEASE_TAG" app/build/app/outputs/flutter-apk/*.apk app/build/app/outputs/flutter-apk/SHA256SUMS --clobber
